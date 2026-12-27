@@ -299,3 +299,29 @@ parts and eight validation parts. No observed gain over fixed attention.
 Inspect lost_vs_fixed and lost_learned_vs_any_light for missed NG cases.
 The common cutoff is illustrative. Compare realistic glare and subtle defects
 at matched OK review rates before choosing a fusion strategy.
+
+### V4.6 paired lighting stress test
+
+Use V4.1 dependencies and a new output folder:
+
+```bash
+python experiments/stress.py stress46 --pairs 4 --cutoff 0.2
+```
+
+Offline: append --offline --model /path/to/dinov2-small. One V4.5 head and
+six method-specific reference banks are fitted once on two synthetic OK parts.
+Four held-out texture seeds each supply a matched OK/NG pair per condition
+(104 triplets, not 104 independent parts). Images are 64 square upscaled to
+224. The base diffuse hotspot overlaps the defect. Sweeps vary one factor:
+added common glare peak in intensity units, fractional local darkening before
+glare, 11-pixel-long bright scratch width replacing the blob, or horizontal
+hotspot shift in source pixels. No physical sizes are inferred.
+
+[Summary](experiments/synthetic_v46/summary.csv) and [paired cases](experiments/synthetic_v46/cases.csv).
+The shared triplet gate excludes full patches without usable exposure for
+all methods. Retakes are separate from scored denominators. Inspect remaining
+unresolved pixels in review.png. At shadow 0.35 both attention variants
+already flagged all four OK cases. At shift 10 brightness fusion flagged
+4/4 OK versus 0/4 for both attention variants. At glare 180 and 300 all
+cases required retakes. These are fixture-specific results at a common
+uncalibrated threshold, not production operating limits.
