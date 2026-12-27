@@ -66,3 +66,43 @@ src/aoi/synthetic.py    synthetic caliper images and score samples
 tests/test_aoi.py
 main.py                 demo
 ```
+
+## Offline experiments (V3–V6)
+
+The repository baseline uses **classification**. Use the following commands
+from the repository root on private, preprocessed images. Keep partner images,
+weights and outputs outside Git. The original demo and tests remain dependency-free.
+
+```bash
+# Synthetic smoke test; both anomaly thresholds are examples only.
+python experiments/classify.py evaluate experiments/example.csv --views front back --patchcore .5 --efficientad .5
+# Optional image and model commands, in a separate virtual environment
+python -m pip install pillow ultralytics onnx onnxruntime
+python experiments/classify.py infer best.pt sample.png --ng NG --methods 640 1280 tile
+python experiments/classify.py fuse diffuse.png left.png right.png new_output
+python experiments/classify.py export best.pt
+python experiments/classify.py infer best.onnx sample.png --ng NG --methods 640
+```
+
+- V3: use the exact NG class name. Tiles overlap by 25% or more. Maximum tile
+  probability is exploratory; whole-image classifiers may misclassify crops.
+  Check actual classifier center-cropping, especially on portrait images.
+- V4: use aligned, same-size exposures from a fixed camera. Inspect review.png
+  (white = no usable exposure; diffuse fallback). Compare with originals for
+  lost defects. The brightness cutoffs are illustrative, not calibrated.
+- V5: copy the example CSV format. One row per part/view, one QC label per
+  part. Set usable=1 only after checking image quality. Supply anomaly scores
+  from the external models on the same views. Omitted thresholds disable those
+  models. Missing views or enabled scores prevent auto-pass. Reconcile against
+  the physical inventory: absent parts cannot appear in CSV output.
+- V6: export only the classifier. Compare PT and ONNX scores and decisions
+  on identical 640 inputs. CPU timings include first-call overhead. No hardware
+  speedup or production performance is claimed.
+
+Keep every view of a part in one split. Select thresholds on validation only;
+report NG escapes and OK auto-passes with denominators on held-out parts.
+
+[Separate Colab detection experiment](experiments/AOI_V2_V6.ipynb) requires
+YOLO bounding boxes and a permitted Drive dataset. It does not consume the
+classification checkpoint. Its fusion weights differ from the CLI; keep
+these experiments separate. No private production data was used for testing.

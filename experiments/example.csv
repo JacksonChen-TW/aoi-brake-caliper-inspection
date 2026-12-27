@@ -1,0 +1,6 @@
+part_id,view,qc,usable,p_ng,patchcore,efficientad
+A,front,OK,1,0.02,0.1,0.1
+A,back,OK,1,0.04,0.8,0.1
+B,front,NG,1,0.95,0.8,0.9
+B,back,NG,1,0.03,0.1,0.1
+C,front,OK,1,0.01,0.1,0.1
