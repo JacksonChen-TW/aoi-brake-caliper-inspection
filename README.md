@@ -351,3 +351,32 @@ decision. See [scores](experiments/synthetic_v47/cases.csv) and
 [all methods](experiments/synthetic_v47/summary.csv). Synthetic validation
 only: the same shadow generator is used for augmentation and evaluation.
 No production threshold or default bank was changed.
+
+### V4.8–4.10 foreground, registration and local comparison
+
+Optional separate Python 3.12 environment. Keep private images and reports
+outside the repository. Supply upright, tightly cropped RGB PNGs with unique
+names. Include reference files in the same folder. pairs.csv has two columns
+image,reference with one filename pair per row, matched by physical view.
+Use fresh folders (segmentation skips existing masks for resuming).
+
+```bash
+python -m pip install torch==2.7.1 torchvision==0.22.1 transformers==4.57.6 pillow numpy safetensors opencv-python-headless
+python experiments/segment_parts.py crops masks
+python experiments/spatial.py crops masks pairs.csv report
+```
+
+SAM2.1 Tiny uses a fixed box inset 5% horizontally and 7% vertically.
+Inspect masks before scoring, especially holes and fixtures. Pass local model
+folders with --model to each command for offline use. The DINO command also
+accepts --offline. No fine-tuning is performed.
+
+Registration estimates centroid translation, area-based scale and rotation
+within 24 degrees on each side. Only patch coordinates are transformed.
+DINOv2 Small at 518 uses patches with at least 60% mask coverage and limits
+reference matches to a 56-pixel radius. The top 1% mean distance is a review
+signal, not a calibrated probability. X/Y in spatial.csv use the padded
+518 canvas. Red overlays visualize differences and yellow circles mark peaks.
+No nearby match means no score for that patch. Check review_alignment rows
+(IoU below .75 or coverage below .90) manually. Both gates are exploratory.
+Improved silhouette overlap does not establish detection accuracy.
