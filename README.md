@@ -141,3 +141,31 @@ python experiments/audit.py manifest.csv predictions.csv report --views front ba
   parts.csv lists decisions, peak images, missing views and escape flags.
   Preselect the primary method before inspecting test results. Repeated tuning
   against test requires a new holdout. Zero observed escapes is no guarantee.
+
+### V4 batch lighting pilot
+
+Lock pose, focus, exposure and white balance. For each part and required view,
+capture three registered RGB PNGs. Example: photos/A01/front/diffuse.png,
+left.png and right.png in the same directory. Repeat for back. Use a white
+inspection region on black in optional roi.png (values >127 count); otherwise
+counts include background. Use upright, same-size images.
+
+```bash
+python -m pip install numpy pillow
+python experiments/lighting.py photos report_v4 --views front back
+```
+
+Use a new output folder outside photos. Check lighting.csv for each part/view:
+
+- check_input: inspect missing or unreadable inputs, dimensions and ROI.
+- check_exposure: inspect white regions in review.png. Retake critical areas
+  where texture is obscured. The fused.png fallback there is the diffuse pixel.
+- check_alignment: no unresolved exposure flags. Still verify registration,
+  focus and known defects by comparing all originals against fused.png.
+
+The CLI flags mean RGB <=8 or any channel >=250. These are starting heuristics,
+especially for black coatings. recovered counts pixels flagged under diffuse
+light but usable under at least one side light. unresolved counts pixels flagged
+in all three. Divide by pixels for ROI fractions. These are exposure proxies,
+not defect recall. The ROI limits reporting, not the output image. No alignment
+or release decision is automated. Reconcile part folders with the physical list.
