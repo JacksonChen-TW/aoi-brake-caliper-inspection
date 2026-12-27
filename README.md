@@ -1,8 +1,15 @@
-# AOI Brake Caliper Inspection
+# AOI Brake-Caliper Inspection
 
-Automated optical inspection for brake calipers: segment the part,
-normalise illumination, classify OK / NG, and route uncertain parts to a
-human instead of risking a missed defect.
+Automated optical inspection (AOI) for brake-caliper defect detection, built
+for an industry partner's production line. The design goal is **zero NG
+escapes**: a defective part must never auto-pass, even at the cost of sending
+more good parts to operator review.
+
+![V2 preprocessing preview](images/v2-preprocessing-preview.png)
+
+![V2 DINOv2 heatmaps](images/v2-dinov2-heatmaps.png)
+
+![V1 vs V2 comparison](images/v1-vs-v2-comparison.png)
 
 ## Pipeline
 
@@ -24,12 +31,14 @@ human instead of risking a missed defect.
 ## Results (V2)
 
 | Metric | Value |
-|---|---|
+| --- | --- |
 | Validation accuracy | 100% |
 | Test accuracy | 75% |
 | Inference time | 5.77 ms / image |
 | NG escape at tau = 0.5 | 0 |
 | OK auto-pass at tau = 0.5 | 20% (rest routed to review) |
+
+> **指標口徑（measurement scope）**：上表為 V2 模型在產業合作方私有生產資料上的原始報告結果；生產資料集與模型權重受 NDA 保護、未公開，validation / test 切分樣本數與推論硬體未在此揭露，因此這些數字無法由本儲存庫重現。本儲存庫的合成 demo（`synthetic.py`）僅用於驗證 pipeline 與門檻策略邏輯，不產生上表指標；閱讀時請將 validation 100% 與 test 75% 視為同一私有資料口徑下的對照，而非公開 benchmark 成績。
 
 The tau = 0.5 operating point trades auto-pass rate for zero escapes:
 confidence calibration, not raw accuracy, is what makes the line safe.
@@ -57,12 +66,3 @@ src/aoi/synthetic.py    synthetic caliper images and score samples
 tests/test_aoi.py
 main.py                 demo
 ```
-
-## Figures
-
-![V2 preprocessing preview](images/v2-preprocessing-preview.png)
-
-![V2 DINOv2 heatmaps](images/v2-dinov2-heatmaps.png)
-
-![V1 vs V2 comparison](images/v1-vs-v2-comparison.png)
-
