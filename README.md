@@ -200,3 +200,24 @@ saturate red at distance 0.5 for visualization only. Matching NPY grids retain
 raw distances with NaN for padding. Use validation parts to calibrate a separate
 threshold; never interpret distances as YOLO probabilities. Compare on the
 same held-out parts. Runtime and memory grow with the reference bank.
+
+### V4.2 paired few-shot validation
+
+Use the V4.1 dependencies and V3 manifest. Inspired by AnomalyDINO, this is
+a caliper-specific sensitivity study, not a reproduction of the full paper.
+
+```bash
+python experiments/fewshot.py manifest.csv study_v42 --views front back --shots 1 2 4 8 --repeats 5
+```
+
+For offline use add the same --model and --offline flags as V4.1. Each seed
+shuffles complete train OK part IDs once. Smaller banks are prefixes of larger
+ones, using the same IDs across views. Reduce the largest shot count if needed.
+Validation score = maximum V4.1 score across required views. No test images
+are loaded. Incomplete parts appear in excluded.csv when present; they require
+review and are not counted as passes. Check physical inventory independently.
+
+summary.csv reports validation AUROC mean, population SD, range and distinct
+bank counts. runs.csv has class counts, scores.csv has part scores, and
+references.csv records bank membership. Repeated banks are not independent.
+This measures ranking, not release rates. Freeze the design before testing.
