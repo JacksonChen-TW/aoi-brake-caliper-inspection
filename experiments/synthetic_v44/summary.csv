@@ -1,0 +1,6 @@
+method,cutoff,ok,ng,ok_flagged,ng_missed,auc
+diffuse,0.2,4,4,0,4,1.0
+left,0.2,4,4,0,0,1.0
+right,0.2,4,4,0,0,1.0
+brightness,0.2,4,4,0,0,1.0
+attention,0.2,4,4,0,0,1.0

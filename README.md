@@ -246,3 +246,32 @@ from AUROC. Check the physical inventory for completely absent parts.
 On the synthetic pilot both conditions had 0/4 missed NG, 0/4 OK reviews
 and AUROC 1.0. No decision improvement was demonstrated. This experiment
 does not change the production policy or establish real-world performance.
+
+### V4.4 registered cross-light experiment
+
+Use V4.1 dependencies. Run one fixed view per experiment. Create lights.csv
+inside the input root with part_id,folder,split,qc columns. One unique part
+per row. Each folder relative to root contains registered diffuse.png, left.png,
+right.png. Check alignment manually first. Only train OK and validation OK/NG
+are accepted. Use fresh output directories.
+
+```bash
+python experiments/crosslight.py demo44 report44 --demo --size 224 --cutoff 0.2
+python experiments/crosslight.py private_photos private_report --size 518 --cutoff 0.2
+```
+
+Add --offline --model /path/to/dinov2-small for local weights. Each method uses
+its own same-condition OK bank. Frozen DINO patch queries attend to the other
+lights at the same position with cosine softmax (temperature 0.1), exposure
+coverage priors and residuals. No learned projection or fine-tuning. The V4
+brightness comparator fuses pixels before encoding. ROI masks scope exposure
+counts only. Inspect unresolved pixels in numbered review.png masks. A patch
+without any usable light stops the run. Scores never authorize release.
+
+[Demo results](experiments/synthetic_v44/summary.csv) use 2 reference parts,
+4 OK and 4 NG validation parts. Synthetic glare is centered over the defect
+in the diffuse channel by design. At 0.2 diffuse missed all four, all other
+methods missed none. All ranked perfectly, so this demonstrates cutoff sensitivity,
+not superiority. In parts.csv lost_vs_any_light flags NG detected under at
+least one light but missed by attention. Calibrate each method separately on
+real validation parts before a held-out comparison at matched review burden.
