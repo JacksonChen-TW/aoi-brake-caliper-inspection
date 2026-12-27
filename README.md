@@ -50,7 +50,7 @@ python3 main.py                                  # demo on synthetic data
 python3 -m unittest discover -s tests -v         # tests
 ```
 
-Pure Python standard library; no installation needed. The production
+The synthetic demo uses only the Python standard library. The production
 dataset and model weights are private under industry NDA — `synthetic.py`
 generates deterministic stand-in images and score samples at the same
 operating point so the full pipeline can be exercised end to end.
@@ -169,3 +169,34 @@ light but usable under at least one side light. unresolved counts pixels flagged
 in all three. Divide by pixels for ROI fractions. These are exposure proxies,
 not defect recall. The ROI limits reporting, not the output image. No alignment
 or release decision is automated. Reconcile part folders with the physical list.
+
+### V4.1 frozen Vision Transformer baseline
+
+The demo heatmap.py uses RGB statistics. This separate experiment extracts
+actual patch tokens from facebook/dinov2-small, excluding CLS. It does not
+fine-tune the encoder, combine models, or change the production release policy.
+
+Use the V3 manifest format above and consistent, unmarked crops. Keep every
+view of a physical part in the same split. Only usable train/OK images enter
+the reference bank for that view. Keep backgrounds and pose consistent.
+For a fresh Python 3.12 environment:
+
+```bash
+python -m pip install torch==2.7.1 transformers==4.52.4 numpy pillow safetensors
+python experiments/dino.py manifest.csv dino_report
+# Local folder containing config.json and model.safetensors
+python experiments/dino.py manifest.csv offline_report --model /path/to/dinov2-small --offline
+DINO_LOCAL=/path/to/dinov2-small python -m unittest discover -s tests -v
+```
+
+The default first run downloads weights. Images stay local. Use a new output
+directory. At 518 pixels the grid is 37 by 37. Letterboxing preserves aspect
+ratio and patch centers in padding are excluded. Each patch uses minimum
+cosine distance to same-view reference patches. scores.csv contains the mean
+of the highest 1% of distances per image (0–2, higher is more anomalous).
+Missing references and unusable rows have blank scores and require review.
+Check missing views against inventory separately. Numbered PNG overlays
+saturate red at distance 0.5 for visualization only. Matching NPY grids retain
+raw distances with NaN for padding. Use validation parts to calibrate a separate
+threshold; never interpret distances as YOLO probabilities. Compare on the
+same held-out parts. Runtime and memory grow with the reference bank.
