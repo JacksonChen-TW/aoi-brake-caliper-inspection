@@ -46,10 +46,10 @@ def triplet(folder, dest, extract, size):
         raise ValueError('A full patch lacks exposure; inspect review.png and retake')
     tokens.append(features(dest/'fused.png',extract,size)[0])
     tokens.append(attend(np.stack(tokens[:3]),q))
-    return dict(zip(METHODS,tokens)), info['unresolved']
+    return dict(zip(METHODS,tokens)), q, info['unresolved']
 
 
-def study(root, output, extract, cutoff, size=518):
+def study(root, output, extract, cutoff, size=518, learn=False):
     if not 0 < cutoff <= 2 or size < 14 or size%14:
         raise ValueError('Check cutoff or input size')
     with (root/'lights.csv').open(encoding='utf-8-sig') as f:
@@ -71,10 +71,24 @@ def study(root, output, extract, cutoff, size=518):
             r['split']=='train' for r in rows):
         raise ValueError('Missing reference or validation class')
     output.mkdir(parents=True,exist_ok=False)
-    banks={name:[] for name in METHODS}
+    methods = METHODS + (('learned',) if learn else ())
+    if learn:
+        from learned_light import fit, pack
+    samples, head = [], None
+    banks={name:[] for name in methods}
     cases=[]
     for i,row in sorted(enumerate(rows),key=lambda pair:pair[1]['split']):
-        tokens, unresolved=triplet(root/row['folder'],output/str(i),extract,size)
+        tokens, coverage, unresolved=triplet(root/row['folder'],output/str(i),extract,size)
+        if learn:
+            sample = pack(np.stack([tokens[n] for n in LIGHTS]), coverage)
+            if row['split']=='train':
+                samples.append(sample)
+            else:
+                if head is None:
+                    head = fit(samples, output)
+                    banks['learned'] = [head(*pair).detach().numpy() for pair in samples]
+                    samples.clear()
+                tokens['learned'] = head(*sample).detach().numpy()
         if row['split']=='train':
             for name in METHODS:
                 banks[name].append(tokens[name])
@@ -85,9 +99,13 @@ def study(root, output, extract, cutoff, size=518):
             case[name]=float(np.sort(d)[-((len(d)+99)//100):].mean())
         case['lost_vs_any_light']=int(row['qc']=='NG' and case['attention']<cutoff
                                       and max(case[n] for n in LIGHTS)>=cutoff)
+        if learn:
+            case['lost_vs_fixed'] = int(row['qc']=='NG' and case['learned'] < cutoff <= case['attention'])
+            case['lost_learned_vs_any_light'] = int(row['qc']=='NG' and case['learned'] < cutoff
+                                                   <= max(case[n] for n in LIGHTS))
         cases.append(case)
     report=[]
-    for name in METHODS:
+    for name in methods:
         ok,ng=([c[name] for c in cases if c['qc']==label] for label in ('OK','NG'))
         report.append(dict(method=name,cutoff=cutoff,ok=len(ok),ng=len(ng),
                            ok_flagged=sum(v>=cutoff for v in ok),
@@ -120,6 +138,7 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('root',type=Path)
     p.add_argument('output',type=Path)
+    p.add_argument('--learn',action='store_true')
     p.add_argument('--demo',action='store_true')
     p.add_argument('--cutoff',type=float,required=True)
     p.add_argument('--size',type=int,default=518)
@@ -128,4 +147,4 @@ if __name__=='__main__':
     a=p.parse_args()
     if a.demo:
         demo(a.root)
-    print(study(a.root,a.output,encoder(a.model,a.offline),a.cutoff,a.size))
+    print(study(a.root,a.output,encoder(a.model,a.offline),a.cutoff,a.size,a.learn))

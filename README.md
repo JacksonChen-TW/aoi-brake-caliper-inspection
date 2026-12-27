@@ -275,3 +275,27 @@ methods missed none. All ranked perfectly, so this demonstrates cutoff sensitivi
 not superiority. In parts.csv lost_vs_any_light flags NG detected under at
 least one light but missed by attention. Calibrate each method separately on
 real validation parts before a held-out comparison at matched review burden.
+
+### V4.5 learned cross-light attention
+
+Use V4.4 inputs and V4.1 dependencies. Omit --demo for real registered triplets.
+
+```bash
+python experiments/crosslight.py demo45 report45 --demo --size 224 --cutoff 0.2 --learn
+```
+
+DINOv2 stays frozen. Two shared 16-dimensional query/key projections train
+on train OK patches only (seed 42, 80 AdamW steps). A randomly selected light
+at each sampled location is replaced by a random diffuse patch. The head
+learns to predict the original coverage-weighted mean direction via cosine
+loss. This proxy corruption is not a physical reflection model. Training
+runs once before validation scoring. Keep head.pt with the corresponding
+encoder and image size. The CLI retrains on each run. No production policy
+changes. Without --learn the original fixed baseline remains the default.
+
+[Paired demo](experiments/synthetic_v45/summary.csv) and
+[part scores](experiments/synthetic_v45/parts.csv): two synthetic reference
+parts and eight validation parts. No observed gain over fixed attention.
+Inspect lost_vs_fixed and lost_learned_vs_any_light for missed NG cases.
+The common cutoff is illustrative. Compare realistic glare and subtle defects
+at matched OK review rates before choosing a fusion strategy.
