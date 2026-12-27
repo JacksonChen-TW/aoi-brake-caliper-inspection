@@ -106,3 +106,38 @@ report NG escapes and OK auto-passes with denominators on held-out parts.
 YOLO bounding boxes and a permitted Drive dataset. It does not consume the
 classification checkpoint. Its fusion weights differ from the CLI; keep
 these experiments separate. No private production data was used for testing.
+
+### V3 split and operating-point audit
+
+Run locally, with the manifest beside your private images. Include every
+physical part (including training parts), one row per required view. For example:
+
+```csv
+part_id,split,view,image,qc,usable
+T01,train,front,train/T01_front.png,OK,1
+V01,val,front,val/V01_front.png,NG,1
+S01,test,front,test/S01_front.png,OK,1
+```
+
+This is a schema excerpt. Include both QC classes in validation and test.
+Mark obscured views with 0. Image paths must match the infer CSV exactly.
+Use a fresh output directory. Example from the repository root:
+
+```bash
+python experiments/classify.py infer best.pt val/*.png test/*.png --methods 640 1280 tile > predictions.csv
+python experiments/audit.py manifest.csv predictions.csv report --views front back
+```
+
+- Rejects shared part IDs across splits, duplicate views and byte-identical
+  files. Re-encoded copies need manual review. Entirely unlisted parts cannot
+  be detected. Missing scores or unusable views prevent automatic release.
+- validation_grid.csv sweeps OK confidence from 0.51 to 1.00 at fixed NG
+  threshold 0.5. For each method, maximize validation OK releases subject to
+  zero observed NG escapes, breaking ties toward stricter confidence. If no
+  threshold qualifies, stop. No production threshold is changed.
+- summary.csv compares that frozen policy against 0.90 on val and test.
+  Binary accuracy uses only complete parts and maximum view score; it is not
+  the historical image accuracy. Check complete counts and the OK/NG totals.
+  parts.csv lists decisions, peak images, missing views and escape flags.
+  Preselect the primary method before inspecting test results. Repeated tuning
+  against test requires a new holdout. Zero observed escapes is no guarantee.
