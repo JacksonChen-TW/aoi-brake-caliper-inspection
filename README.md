@@ -57,3 +57,12 @@ src/aoi/synthetic.py    synthetic caliper images and score samples
 tests/test_aoi.py
 main.py                 demo
 ```
+
+## Figures
+
+![V2 preprocessing preview](images/v2-preprocessing-preview.png)
+
+![V2 DINOv2 heatmaps](images/v2-dinov2-heatmaps.png)
+
+![V1 vs V2 comparison](images/v1-vs-v2-comparison.png)
+
