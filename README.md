@@ -325,3 +325,29 @@ already flagged all four OK cases. At shift 10 brightness fusion flagged
 4/4 OK versus 0/4 for both attention variants. At glare 180 and 300 all
 cases required retakes. These are fixture-specific results at a common
 uncalibrated threshold, not production operating limits.
+
+### V4.7 shadow reference augmentation
+
+Use the V4.6 environment and a new output folder.
+
+```bash
+python experiments/stress.py stress47 --augment --pairs 4 --cutoff 0.2
+python experiments/shadow_audit.py stress47
+```
+
+Optional offline flags for the first command: --model /path/to/dinov2-small --offline.
+The same frozen learned head scores both banks. Add four localized shadow
+strengths (25%, 50%, 78%, 95%) to each of two OK training images. This
+expands the bank from two to ten entries, not ten independent parts.
+Distances can only decrease, so check new misses before accepting fewer flags.
+Extra sweeps move the shadow center from (50,32) to (45,36) or replace the
+blob with a one-pixel scratch under the original shadow.
+
+[Paired decisions](experiments/synthetic_v47/paired.csv) compare learned vs
+shadow_bank on the same exposures. Across nine shadow conditions, OK flags
+fell from 32/36 to 0/36 and NG misses stayed 0/36. The same four paired seeds
+are reused across levels. Of 152 total triplets, 20 glare retakes had no
+decision. See [scores](experiments/synthetic_v47/cases.csv) and
+[all methods](experiments/synthetic_v47/summary.csv). Synthetic validation
+only: the same shadow generator is used for augmentation and evaluation.
+No production threshold or default bank was changed.

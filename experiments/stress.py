@@ -11,13 +11,22 @@ LEVELS = dict(glare=(80,180,300), shadow=(.35,.65,.9),
               scratch=(5,3,1), shift=(5,10,15))
 
 
+# Training uses distinct shadow strengths from every evaluation condition.
+TRAIN_SHADOWS = (.25, .50, .78, .95)
+
+
 def render(seed, ng, factor, level):
     y,x = np.indices((64,64))
     rgb = np.array(synthetic_caliper(seed=seed, defect=ng and factor!='scratch'),float)
     if ng and factor=='scratch':
         rgb[27:38,50-level//2:51+level//2] += 65
     spot = (x-50)**2+(y-32)**2
-    if factor=='shadow':
+    if factor=='shadow_scratch' and ng:
+        rgb = np.array(synthetic_caliper(seed=seed, defect=False),float)
+        rgb[27:38,50] += 65
+    if factor=='offset_shadow':
+        rgb *= (1-level*np.exp(-((x-45)**2+(y-36)**2)/100))[...,None]
+    if factor in ('shadow','shadow_scratch'):
         rgb *= (1-level*np.exp(-spot/100))[...,None]
     for light,cx in zip(LIGHTS,(50,15,34)):
         if factor=='shift':
@@ -28,12 +37,16 @@ def render(seed, ng, factor, level):
         yield light, np.clip(rgb+glare[...,None],0,255).astype('uint8')
 
 
-def sweep(output, extract, cutoff=.2, pairs=4):
+def sweep(output, extract, cutoff=.2, pairs=4, augment=False):
     from learned_light import fit, pack
     if not 0 < cutoff <= 2 or pairs < 1:
         raise ValueError('Invalid cutoff or pair count')
     output.mkdir(parents=True,exist_ok=False)
     methods = METHODS + ('learned',)
+    conditions = dict(base=(0,), **LEVELS)
+    if augment:
+        methods += ('shadow_bank',)
+        conditions.update(offset_shadow=(.35,.65,.9), shadow_scratch=(.35,.65,.9))
     banks = {m:[] for m in methods}
     samples, cases, summary = [], [], []
 
@@ -51,7 +64,13 @@ def sweep(output, extract, cutoff=.2, pairs=4):
             banks[m].append(tokens[m])
     head = fit(samples,output)
     banks['learned'] = [head(*s).detach().numpy() for s in samples]
-    for factor,levels in dict(base=(0,),**LEVELS).items():
+    if augment:
+        banks['shadow_bank'] = banks['learned'].copy()
+        for i in range(2):
+            for strength in TRAIN_SHADOWS:
+                _, sample, _ = encode(output/f'aug{i}_{strength}',i,False,'shadow',strength)
+                banks['shadow_bank'].append(head(*sample).detach().numpy())
+    for factor,levels in conditions.items():
         for level in levels:
             rows=[]
             for seed in range(2,2+pairs):
@@ -68,6 +87,8 @@ def sweep(output, extract, cutoff=.2, pairs=4):
                     else:
                         row['unresolved']=missing
                         tokens['learned']=head(*sample).detach().numpy()
+                        if augment:
+                            tokens['shadow_bank'] = tokens['learned']
                         for m in methods:
                             d=distances(tokens[m],banks[m])
                             row[m]=float(np.sort(d)[-((len(d)+99)//100):].mean())
@@ -91,5 +112,6 @@ if __name__=='__main__':
     p.add_argument('--offline',action='store_true')
     p.add_argument('--cutoff',type=float,default=.2)
     p.add_argument('--pairs',type=int,default=4)
+    p.add_argument('--augment',action='store_true',help='V4.7 shadow bank and transfer checks')
     a=p.parse_args()
-    sweep(a.output,encoder(a.model,a.offline),a.cutoff,a.pairs)
+    sweep(a.output,encoder(a.model,a.offline),a.cutoff,a.pairs,a.augment)
