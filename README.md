@@ -221,3 +221,28 @@ summary.csv reports validation AUROC mean, population SD, range and distinct
 bank counts. runs.csv has class counts, scores.csv has part scores, and
 references.csv records bank membership. Repeated banks are not independent.
 This measures ranking, not release rates. Freeze the design before testing.
+
+### V4.3 validation-only domain adaptation baseline
+
+Use V4.1 dependencies. Add domain (lab or factory) to the V3 manifest.
+Assign each part to exactly one domain and split. For each view, supply
+usable QC-confirmed train OK images in both domains. The lab bank stays
+fixed. Shift each factory query token by the difference between lab and
+factory training centroids (equal weight per image), then L2-normalize.
+This is feature mean alignment with a frozen encoder. No test images are read.
+
+```bash
+python experiments/domain_demo.py synthetic43
+python experiments/domain.py synthetic43/manifest.csv report43 --views front --threshold 0.2
+```
+
+The demo uses four lab references, four factory calibration images and eight
+factory validation images. Factory RGB gains are 1.25/1.05/0.8 with offset 12.
+The example cutoff is illustrative. Prespecify a cutoff for paired runs.
+Add --model /path/to/dinov2-small --offline to use local weights.
+Use fresh directories. Inspect alignment.csv counts, parts.csv paired scores
+(max over views) and summary.csv. Missing views force review and are excluded
+from AUROC. Check the physical inventory for completely absent parts.
+On the synthetic pilot both conditions had 0/4 missed NG, 0/4 OK reviews
+and AUROC 1.0. No decision improvement was demonstrated. This experiment
+does not change the production policy or establish real-world performance.
