@@ -1,0 +1,62 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>卡鉗 AOI ｜盲測標註</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.6 system-ui;color:#163149;margin:0;background:#edf2f4}main{max-width:1360px;padding:1.5rem;margin:auto}h1{font-size:1.45rem;margin:0}header,nav,.group{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}article{display:grid;grid-template-columns: minmax(0,1fr) 340px;gap:18px;margin-top:16px}aside,section{background:white;padding:18px;border-radius:14px}canvas{width:100%;display:block;cursor:crosshair}button,input,select{font:inherit;padding:7px;border-radius:6px;border:1px solid #9bb5c4;background:white;color:#163149;max-width:100%}button{cursor:pointer}button:hover{background:#def2ee}button.active,.primary{background:#00635e;color:white}small{display:block;color:#50697a}p{margin:8px 0}label{display:block;margin:12px 0}label input,label select{width:100%}#status{color:#963f0c}#photo{background:#182e3f;margin:12px 0;overflow:auto}progress{accent-color:#00635e;width:100%}summary{cursor:pointer}#error{color:#963f0c} @media(max-width:850px){article{grid-template-columns:1fr}main{padding:8px}}
+</style>
+<main><header><h1>卡鉗檢測　｜　獨立標註</h1><div class="group"><button id="load">匯入進度</button><input hidden type="file" id="upload" accept=".json"><button id="save" class="primary">儲存 JSON</button></div></header>
+<article><section><nav><button id="prev">上一張</button><select id="jump"></select><button id="next">下一張</button></nav>
+<div id="photo"><canvas id="screen"></canvas></div>
+<nav><b id="number"></b><button id="zoom">放大 2 倍</button><button id="undo">撤銷上一點</button></nav>
+<p>每個可見瑕疵點一下中心。可標多處。若只知道整件不良，這一面無法判讀，請選「待確認」。</p>
+<small>照片來自重建裁切圖，座標以左上角為原點。影像上的十字僅代表你標記的位置。此頁不顯示模型預測。</small></section>
+<aside><b id="progressText"></b><progress id="bar"></progress>
+<label>實體工件編號<input id="part" placeholder="同一件所有照片用相同編號" maxlength="80"></label>
+<label>資料用途<select id="split"><option value="">尚未分組</option><option value="cal">開發／校正</option><option value="test">獨立測試</option><option value="train">訓練或良品參考</option></select></label>
+<small>本批已用於開發，預設歸入校正。請保留未參與選模、調參與良品庫的新工件做獨立測試。</small>
+<p>此面判定</p><div class="group"><button data-label="OK">良品面</button><button data-label="NG">有瑕疵</button><button data-label="REVIEW">待確認</button><button data-label="">清除</button></div>
+<label>品管備註<input id="note" placeholder="類別、位置或無法判讀原因"></label>
+<p id="status"></p><small>資料只留在目前頁面。關閉前請儲存 JSON，可稍後匯入接續。</small><p id="error"></p></aside></article></main>
+<script>
+const items=__ITEMS__, $=s=>document.getElementById(s);
+let records=items.map(({image,width,height})=>({image,width,height,part:'',label:'',split:'cal',note:'',points:[]})),i=0,img=null,dirty=false;
+const c=$('screen'),ctx=c.getContext('2d'),cur=()=>records[i];
+function check(r){
+ if(!r.label)return '尚未判讀';
+ if(r.label==='REVIEW')return '待確認，不列入準確率';
+ if(!r.part.trim()||!r.split)return '請填工件編號和資料用途';
+ if(records.some(t=>t.part.trim()===r.part.trim()&&t.split!==r.split))return '同一件的分組不一致';
+ if(r.label==='NG'&&!r.points.length)return '請點選瑕疵中心';
+ if(r.label==='OK'&&r.points.length)return '仍有標記點，請核對';
+ return '';
+}
+function update(){
+ const n=records.filter(r=>!check(r)).length;
+ $('bar').max=items.length;$('bar').value=n;$('progressText').textContent='完成 '+n+' / '+items.length+' 張';
+ $('number').textContent=cur().points.length+' 個標記';$('status').textContent=check(cur())||'資料完整';
+ document.querySelectorAll('[data-label]').forEach(b=>b.classList.toggle('active',b.dataset.label===cur().label&&!!cur().label));
+ if(!img)return;
+ ctx.drawImage(img,0,0);
+ cur().points.forEach(([x,y])=>{ctx.beginPath();ctx.moveTo(x-10,y);ctx.lineTo(x+10,y);ctx.moveTo(x,y-10);ctx.lineTo(x,y+10);ctx.strokeStyle='#131a20';ctx.lineWidth=5;ctx.stroke();ctx.strokeStyle='#ffce24';ctx.lineWidth=2;ctx.stroke()});
+}
+function show(j){
+ i=(j+items.length)%items.length;img=null;const t=new Image();
+ $('jump').value=i;for(const k of ['part','note','split'])$(k).value=cur()[k];
+ c.width=cur().width;c.height=cur().height;
+ t.onload=()=>{if(items[i].src===t.getAttribute('src')){img=t;update()}};t.src=items[i].src;update()
+}
+items.forEach((t,j)=>$('jump').add(new Option((j+1)+' / '+items.length+'　'+t.image,j)));
+$('jump').onchange=e=>show(+e.target.value);$('prev').onclick=()=>show(i-1);$('next').onclick=()=>show(i+1);
+for(const k of ['part','note','split'])$(k).oninput=e=>{cur()[k]=e.target.value;dirty=true;update()};
+document.querySelectorAll('[data-label]').forEach(b=>b.onclick=()=>{if(cur().points.length&&b.dataset.label!=='NG'&&!confirm('清除此張的所有標記點？'))return;if(b.dataset.label!=='NG')cur().points=[];cur().label=b.dataset.label;dirty=true;update()});
+c.onclick=e=>{if(!img)return;const b=c.getBoundingClientRect();cur().points.push([Math.min(c.width-1,Math.floor((e.clientX-b.left)*c.width/b.width)),Math.min(c.height-1,Math.floor((e.clientY-b.top)*c.height/b.height))]);cur().label='NG';dirty=true;update()};
+$('undo').onclick=()=>{cur().points.pop();dirty=true;update()};
+$('zoom').onclick=()=>{c.style.width=c.style.width==='200%'?'100%':'200%';$('zoom').textContent=c.style.width==='200%'?'還原':'放大 2 倍'};
+$('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,records},null,2)],{type:'application/json'}));a.download='AOI_QC.json';a.click();dirty=false;setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+$('load').onclick=()=>$('upload').click();
+$('upload').onchange=async e=>{try{
+ const data=JSON.parse(await e.target.files[0].text());
+ if(data.version!==1||!Array.isArray(data.records)||data.records.length!==items.length||!data.records.every((r,j)=>r.image===items[j].image&&r.width===items[j].width&&r.height===items[j].height&&['','OK','NG','REVIEW'].includes(r.label)&&['','train','cal','test'].includes(r.split)&&typeof r.part==='string'&&typeof r.note==='string'&&Array.isArray(r.points)&&r.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isInteger)&&p[0]>=0&&p[0]<r.width&&p[1]>=0&&p[1]<r.height)))throw Error();
+ if(dirty&&!confirm('取代目前尚未儲存的進度？'))return;
+ records=data.records;dirty=false;$('error').textContent='';show(0)
+}catch{$('error').textContent='檔案格式或影像清單不符'}finally{e.target.value=''}};
+window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};show(0);
+</script></html>
