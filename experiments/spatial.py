@@ -48,12 +48,14 @@ def match(q,ref,xy,refxy,mat,radius):
     return scores
 
 
-def describe(folder,masks,name,extract):
+def describe(folder,masks,name,extract,size=518):
     image=Image.open(folder/name).convert('RGB')
     mask=Image.open(masks/name).convert('L')
     if image.size!=mask.size:
         raise ValueError('Mask dimensions do not match')
-    size=518
+    if size < 14 or size % 14:
+        raise ValueError("Expected multiple of 14")
+    grid=size//14
     w,h=image.size
     ratio=size/max(w,h)
     dims=round(w*ratio),round(h*ratio)
@@ -62,7 +64,7 @@ def describe(folder,masks,name,extract):
     m=Image.new('L',(size,size))
     m.paste(mask.resize(dims,Image.Resampling.NEAREST),off)
     canvas.paste(image.resize(dims,Image.Resampling.BICUBIC),off,mask.resize(dims,Image.Resampling.NEAREST))
-    valid=np.asarray(m.resize((37,37),Image.Resampling.BOX))>=153
+    valid=np.asarray(m.resize((grid,grid),Image.Resampling.BOX))>=153
     if not valid.any():
         raise ValueError('No foreground patches: '+name)
     t=extract(canvas)[valid.ravel()]

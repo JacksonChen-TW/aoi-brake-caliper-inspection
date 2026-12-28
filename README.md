@@ -380,3 +380,22 @@ signal, not a calibrated probability. X/Y in spatial.csv use the padded
 No nearby match means no score for that patch. Check review_alignment rows
 (IoU below .75 or coverage below .90) manually. Both gates are exploratory.
 Improved silhouette overlap does not establish detection accuracy.
+
+### V4.11 paired multiscale stability audit
+
+Use the V4.10 dependencies, masks and pair manifest. Compare the same crops,
+masks and same-view reference at both resolutions. Run in a new output folder.
+
+```bash
+python experiments/multiscale.py crops masks pairs.csv report411
+```
+
+Use --model /path/to/dinov2-small --offline for local weights. Each panel shows
+masked input, 518 heatmap, then 770 heatmap. Registration is estimated once
+at 518 and reused with the same normalized search radius. scores.csv lists
+top 1% mean distances, normalized peak coordinates on padded square canvases,
+peak separation as a fraction of canvas width and Dice overlap of the top
+5% patch regions (including ties) rasterized to 518. The near flag means
+peak distance at most 0.10. Review pairs below 0.75 silhouette IoU or 90%
+match coverage on either grid first. These exploratory thresholds describe
+repeatability, not defect accuracy. A larger input cannot restore lost detail.
